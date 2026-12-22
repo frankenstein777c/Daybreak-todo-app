@@ -227,6 +227,21 @@ textarea.box{height:110px;resize:none;font-size:16px;line-height:1.4;padding:12p
 .dt{display:flex;gap:18px;font-size:11px;font-weight:500;color:var(--mut);padding:10px 0 6px}
 .dt button.on{color:var(--fg);font-weight:600}
 .btnrow{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0}
+.spc{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 10px}
+.spc .lab{width:100%;font-size:11px;font-weight:600;color:var(--mut);letter-spacing:.5px;text-transform:uppercase}
+.spc .lab b{color:var(--accent);font-weight:600}
+.spc .sc{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:99px;background:var(--card);font-size:14px;font-weight:500;transition:background .18s,color .18s,transform .18s}
+.spc .sc .orb{width:14px;height:14px;flex:none}
+.spc .sc.on{background:var(--accent);color:var(--bg)}
+.spc .sc.on .orb{background:var(--bg);opacity:.4}
+.spc.need{animation:shake .4s ease}
+.spc.need .sc:not(.on){outline:1.5px solid var(--accent)}
+@keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+*{-webkit-tap-highlight-color:transparent}
+button,.chip{touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:opacity .12s,transform .12s}
+.trow:active,.srow:active{opacity:.55}
+.fb:active,.sc:active,.chk:active,.sfoot button:active{transform:scale(.92)}
+html,body{overscroll-behavior:none}
 .sec{font-size:11px;font-weight:600;color:var(--mut);letter-spacing:.5px;text-transform:uppercase;margin:24px 0 4px}
 .od{display:block;font-size:11px;font-weight:400;color:var(--mut);margin-top:1px}
 .lnk{font-size:12px;font-weight:500;color:var(--accent);padding:12px 0 0;text-align:left}
@@ -590,7 +605,7 @@ function renderSettings(){
 /* sheet */
 var SH=null,closeT;
 function newDraft(ds,spaceId){
-  return {id:null,title:'',space:spaceId||(S.spaces[0]||{}).id,sd:ds||ymd(new Date()),st:nextHour(),ed:null,et:null,allDay:false,repeat:'none',notes:'',loc:'',subs:[],doneOn:{}};
+  return {id:null,title:'',space:spaceId||null,sd:ds||ymd(new Date()),st:nextHour(),ed:null,et:null,allDay:false,repeat:'none',notes:'',loc:'',subs:[],doneOn:{}};
 }
 function openSheet(d,edit){SH={d:d,edit:edit,panel:'main',dt:'start',tab:null,sp:null};drawSheet(true)}
 function closeSheet(){var L=$('#layer'),ae=document.activeElement,sh=document.getElementById('sheet');if(ae&&ae.blur&&ae!==document.body)ae.blur();if(sh){sh.style.height=sh.offsetHeight+'px';sh.style.bottom='auto'}SH=null;L.className='on out';clearTimeout(closeT);closeT=setTimeout(function(){L.className='';L.innerHTML=''},380);renderAll()}
@@ -616,13 +631,15 @@ function pickerHTML(d){
     (d.allDay?'':'<div class="timein"><label for="tin">'+(isEnd?'End time':'Start time')+'</label><input id="tin" type="time" value="'+esc(time)+'"></div>')+
     (isEnd?'<div class="timein"><span></span><button class="chip" data-act="clrend">Remove end</button></div>':'')+'</div>';
 }
+function spaceChips(d){
+  return '<div class="spc" id="spc"><div class="lab">Space'+(d.space?'':' <b>&middot; choose one</b>')+'</div>'+S.spaces.map(function(x){return '<button class="sc'+(d.space===x.id?' on':'')+'" data-act="pickq" data-id="'+x.id+'" aria-pressed="'+(d.space===x.id)+'"><span class="orb"></span>'+esc(x.name)+'</button>'}).join('')+'</div>';
+}
 function drawSheet(first){
   clearTimeout(closeT);var L=$('#layer'),d=SH.d,h='';if(SH.kind==='habit'){drawHabitSheet(first);return}if(SH.kind==='review'){drawReview(first);return}
   if(SH.panel==='main'){
-    var sp=spaceOf(d.space);
     h='<div class="scrim" data-act="close"></div><div class="sheet" id="sheet"><div class="sm'+(SH.edit?' top':'')+'">'+
       '<input class="stitle" id="ttl" type="text" placeholder="'+(SH.edit?'Task':'New Task')+'" value="'+esc(d.title)+'" autocomplete="off" enterkeyhint="done">'+
-      '<button class="meta" data-act="pspace">'+I.grid+'<span>'+esc(sp.name)+'</span></button>'+
+      spaceChips(d)+
       '<button class="meta" data-act="pdate">'+I.clock+'<span>'+esc(whenLabel(d))+(d.repeat&&d.repeat!=='none'?' &middot; '+d.repeat:'')+'</span></button>'+
       (SH.tab?detailHTML(d):'<button class="plus" data-act="detail">'+I.plus2+'<span>Detail</span></button>')+
       '</div><div class="sfoot">'+(SH.edit?'<button class="del" data-act="del">Delete</button>':'')+'<button data-act="close" aria-label="Close">'+I.x+'</button><button class="ok" data-act="save" aria-label="Save"'+(d.title.trim()?'':' disabled')+'>'+I.ck+'</button></div></div>';
@@ -638,7 +655,7 @@ function drawSheet(first){
   }
   var re=setLayer(L,h,first);
   fitSheet();
-  if(SH.panel==='main'&&first&&!SH.edit){var t=$('#ttl');if(t)t.focus()}
+  if(SH.panel==='main'&&first&&!SH.edit){setTimeout(function(){var t=$('#ttl');if(t&&SH&&SH.panel==='main'&&document.activeElement!==t)t.focus({preventScroll:true})},340)}
   if(SH.panel==='date'&&!re){['cy','cm'].forEach(function(id){var e=document.getElementById(id);if(e){var o=e.querySelector('.on');if(o)e.scrollLeft=o.offsetLeft-60}});var e2=document.getElementById('cd');if(e2){var o2=e2.querySelector('.on');if(o2)e2.scrollLeft=o2.offsetLeft-120}}
 }
 function detailHTML(d){
@@ -679,6 +696,7 @@ function commitInputs(){
 }
 function saveTask(){if(SH.kind==='habit'){saveHabit();return}
   commitInputs();var d=SH.d;if(!d.title.trim())return;
+  if(!d.space||!S.spaces.some(function(x){return x.id===d.space})){var sc=$('#spc');if(sc){sc.classList.remove('need');void sc.offsetWidth;sc.classList.add('need')}toast('Choose a space for this task');return}
   d.title=d.title.trim();
   if(SH.edit){var i=S.tasks.findIndex(function(t){return t.id===d.id});if(i>=0){var old=S.tasks[i];if(old.from&&old.sd===d.sd)d.from=old.from;else delete d.from;S.tasks[i]=d}}
   else{d.id=uid();S.tasks.push(d)}
@@ -808,7 +826,7 @@ function drawHabitSheet(first){
       '<div class="dtabs">'+[['start','Start'],['freq','Frequency']].map(function(x){return '<button data-act="dtab" data-v="'+x[0]+'" class="'+(SH.dt===x[0]?'on':'')+'">'+x[1]+'</button>'}).join('')+'</div>'+(SH.dt==='freq'?freqPicker(d):pickerHTML(d))+'</div>';
   }
   var re=setLayer(L,h,first);fitSheet();
-  if(SH.panel==='main'&&first&&!SH.edit){var t=$('#ttl');if(t)t.focus()}
+  if(SH.panel==='main'&&first&&!SH.edit){setTimeout(function(){var t=$('#ttl');if(t&&SH&&SH.panel==='main'&&document.activeElement!==t)t.focus({preventScroll:true})},340)}
   if(SH.panel==='date'&&!re){['cy','cm'].forEach(function(id){var e=document.getElementById(id);if(e){var o=e.querySelector('.on');if(o)e.scrollLeft=o.offsetLeft-60}});var e2=document.getElementById('cd');if(e2){var o2=e2.querySelector('.on');if(o2)e2.scrollLeft=o2.offsetLeft-120}}
 }
 function saveHabit(){
@@ -841,7 +859,7 @@ document.addEventListener('click',function(e){
   switch(a){
     case 'toggle':{var t=S.tasks.find(function(x){return x.id===id});if(t){t.doneOn=t.doneOn||{};if(t.doneOn[b.dataset.ds])delete t.doneOn[b.dataset.ds];else t.doneOn[b.dataset.ds]=true;save();renderAll()}break}
     case 'edit':{var t2=S.tasks.find(function(x){return x.id===id});if(t2)openSheet(JSON.parse(JSON.stringify(t2)),true);break}
-    case 'new':{if(UI.tab==='habits'){openHabit(null);break}var ds=UI.tab==='time'&&UI.page===1?UI.anchor:undefined;var nd=newDraft(ds,UI.tab==='space'?UI.spaceId:null);if(UI.tab==='space'&&UI.spaceId==='__someday'){nd.space=S.spaces[0].id;nd.sd=null}openSheet(nd,false);break}
+    case 'new':{if(UI.tab==='habits'){openHabit(null);break}var ds=UI.tab==='time'&&UI.page===1?UI.anchor:undefined;var nd=newDraft(ds,UI.tab==='space'?UI.spaceId:null);if(UI.tab==='space'&&UI.spaceId==='__someday'){nd.space=null;nd.sd=null}openSheet(nd,false);break}
     case 'tray':S.set.tray=(S.set.tray===false);save();applyTray();break;
         case 'gotoday':{UI.anchor=b.dataset.ds;renderDays();pageTo(1,true);setTimeout(scrollDays,40);break}
     case 'year':{UI.year=+b.dataset.y;renderMonth();$('#p-month').scrollTop=0;break}
@@ -876,6 +894,7 @@ document.addEventListener('click',function(e){
     case 'del':{if(SH.kind==='habit'){if(!SH.delArm){commitInputs();SH.delArm=true;drawSheet();break}S.habits=S.habits.filter(function(x){return x.id!==SH.d.id});UI.habitId=null}else S.tasks=S.tasks.filter(function(t){return t.id!==SH.d.id});save();toast('Deleted');closeSheet();break}
     case 'back':SH.swap=true;SH.panel='main';drawSheet();break;
     case 'pspace':commitInputs();SH.swap=true;SH.panel='space';drawSheet();break;
+    case 'pickq':{SH.d.space=id;var sc=$('#spc');if(sc){sc.outerHTML=spaceChips(SH.d)}break}
     case 'pick':SH.d.space=id;SH.swap=true;SH.panel='main';drawSheet();break;
     case 'pdate':commitInputs();SH.swap=true;SH.panel='date';SH.dt='start';drawSheet();break;
     case 'dtab':if(!SH.d.sd&&SH.kind!=='habit')SH.d.sd=SH._sd||ymd(new Date());SH.dt=b.dataset.v;if(SH.dt==='end'&&!SH.d.ed){SH.d.ed=SH.d.sd;SH.d.et=SH.d.st}drawSheet();break;
