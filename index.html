@@ -256,6 +256,8 @@ textarea.box{height:110px;resize:none;font-size:16px;line-height:1.4;padding:12p
 .sfoot.occ .op{padding:15px;border-radius:99px;background:var(--card);font-weight:600;font-size:14px}
 .sfoot.occ .op.pri{background:var(--accent);color:var(--bg)}
 .sfoot.occ .xq{align-self:center;font-size:12px;color:var(--mut);padding:6px}
+.qpv{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500;color:var(--accent);padding:4px 0 12px;text-align:left}
+.qh{font-size:12px;color:var(--mut);padding:2px 0 12px}
 .spc{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 10px}
 .spc .lab{width:100%;font-size:11px;font-weight:600;color:var(--mut);letter-spacing:.5px;text-transform:uppercase}
 .spc .lab b{color:var(--accent);font-weight:600}
@@ -501,11 +503,14 @@ function taskRow(t,ds,showTime){
 var MONS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'],WDS=['sun','mon','tue','wed','thu','fri','sat'];
 function p2(n){return ('0'+n).slice(-2)}
 function parseQuick(raw){
-  var s=' '+raw.replace(/\s+/g,' ')+' ',now=new Date(),td=ymd(now),sd=null,st=null,und=false;
+  var s=' '+raw.replace(/\s+/g,' ')+' ',now=new Date(),td=ymd(now),sd=null,st=null,und=false,rep=null;
   function cut(re,fn){var m=re.exec(s);if(!m)return false;s=s.slice(0,m.index)+' '+s.slice(m.index+m[0].length);fn(m);return true}
   cut(/\s(?:at\s+)?(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)(?=\s|$|[.,!?])/i,function(m){var h=(+m[1])%12;if(m[3].toLowerCase()==='pm')h+=12;st=p2(h)+':'+(m[2]||'00')});
   if(!st)cut(/\s(?:at\s+)?([01]?\d|2[0-3]):([0-5]\d)(?=\s|$|[.,!?])/,function(m){st=p2(+m[1])+':'+m[2]});
-  if(cut(/\s(someday|no date|anytime)(?=\s|$|[.,!?])/i,function(){und=true})){}
+  if(cut(/\severy\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tues|tue|wed|thurs|thur|thu|fri|sat)(?=\s|$|[.,!?])/i,function(m){rep='weekly';var w=WDS.indexOf(m[1].toLowerCase().slice(0,3));sd=ymd(addDays(now,(w-now.getDay()+7)%7))})){}
+  else if(cut(/\s(?:every\s+(day|week|month)|(daily|weekly|monthly))(?=\s|$|[.,!?])/i,function(m){var u=(m[1]||m[2]).toLowerCase();rep=/^d/.test(u)?'daily':/^w/.test(u)?'weekly':'monthly'})){}
+  if(sd){}
+  else if(cut(/\s(someday|no date|anytime)(?=\s|$|[.,!?])/i,function(){und=true})){}
   else if(cut(/\s(?:on\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?=\s|$|[.,!?])/i,function(m){var mo=MONS.indexOf(m[2].toLowerCase()),y=now.getFullYear(),d=new Date(y,mo,+m[1]);if(ymd(d)<td)d=new Date(y+1,mo,+m[1]);sd=ymd(d)})){}
   else if(cut(/\s(?:on\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})(?:st|nd|rd|th)?(?=\s|$|[.,!?])/i,function(m){var mo=MONS.indexOf(m[1].toLowerCase()),y=now.getFullYear(),d=new Date(y,mo,+m[2]);if(ymd(d)<td)d=new Date(y+1,mo,+m[2]);sd=ymd(d)})){}
   else if(cut(/\s(day after tomorrow)(?=\s|$|[.,!?])/i,function(){sd=ymd(addDays(now,2))})){}
@@ -516,23 +521,8 @@ function parseQuick(raw){
   var title=s.replace(/\s+(on|at|by|due|for)\s*$/i,'').replace(/\s+/g,' ').trim();
   if(!title)return null;
   title=title.charAt(0).toUpperCase()+title.slice(1);
-  return {title:title,sd:und?null:(sd||td),st:und?null:st,allDay:!st};
+  return {title:title,sd:und?null:sd,st:und?null:st,und:und,repeat:rep};
 }
-function qaPreview(){
-  var f=$('#qa'),pv=$('#qap');if(!f)return;
-  var r=UI.qa&&UI.qa.trim()?parseQuick(UI.qa):null;f.classList.toggle('has',!!r);
-  if(pv)pv.textContent=r?(r.sd?whenLabel({sd:r.sd,st:r.st||'00:00',allDay:r.allDay}):'No date, goes to Someday'):'';
-}
-function qaChips(){
-  return '<div class="spc" id="qsp">'+S.spaces.map(function(x){return '<button type="button" class="sc'+(UI.qaSpace===x.id?' on':'')+'" data-act="qaspace" data-id="'+x.id+'" aria-pressed="'+(UI.qaSpace===x.id)+'"><span class="orb"></span>'+esc(x.name)+'</button>'}).join('')+'</div>';
-}
-function quickAdd(){
-  var r=UI.qa&&UI.qa.trim()?parseQuick(UI.qa):null;if(!r)return;
-  if(!UI.qaSpace||!S.spaces.some(function(x){return x.id===UI.qaSpace})){var sc=$('#qsp');if(sc){sc.classList.remove('need');void sc.offsetWidth;sc.classList.add('need')}toast('Choose a space first');return}
-  S.tasks.push({id:uid(),title:r.title,space:UI.qaSpace,sd:r.sd,st:r.st||nextHour(),ed:null,et:null,allDay:r.allDay,repeat:'none',notes:'',loc:'',subs:[],doneOn:{}});
-  UI.qa='';save();renderAll();toast('Added to '+spaceOf(UI.qaSpace).name);
-}
-document.addEventListener('submit',function(e){if(e.target.id==='qa'){e.preventDefault();quickAdd()}});
 /* Today */
 function rollOver(){
   var td=ymd(new Date()),ch=false;
@@ -564,9 +554,8 @@ function renderToday(){
   if(ts.length)body+=sec('Today')+ts.map(function(t){return taskRow(t,ds,true)}).join('');
   if(hd.length)body+=sec('Habits')+hd.map(function(x){var c=x.logs[ds]||0,done=c>=cap(x),st=streak(x);return '<div class="trow'+(done?' done':'')+'"><button class="chk'+(done?' on':'')+'" data-act="hquick" data-id="'+x.id+'" aria-label="Mark habit">'+(cap(x)>1&&!done?'<span style="font-size:9px;color:var(--mut)">'+c+'/'+cap(x)+'</span>':I.ck2)+'</button><button class="tt" data-act="openhabit" data-id="'+x.id+'" style="text-align:left">'+esc(x.title)+'<small class="od">'+esc(freqLabel(x))+(st?' &middot; '+st+' '+x.every+(st>1?'s':''):'')+'</small></button></div>'}).join('');
   $('#p-today').innerHTML='<div class="today"><div class="orb"></div><p class="greet">'+g+(nm?', '+esc(nm):'')+'.<br>'+msg.replace(/\. /,'.<br>')+'</p>'+
-   '<form class="qa'+(UI.qa&&UI.qa.trim()?' has':'')+'" id="qa" autocomplete="off"><div class="qrow"><input id="qai" type="text" placeholder="Quick add, e.g. call mom 6pm" enterkeyhint="done" autocomplete="off" value="'+esc(UI.qa||'')+'"><button class="qgo" type="submit" aria-label="Add task">'+I.plus+'</button></div><div class="qap" id="qap"></div>'+qaChips()+'</form>'+
+   
    (body?'<div class="tlist">'+body+'</div>':'')+'<button class="rvlink" data-act="review">Weekly review</button>'+((bkStale()&&(S.tasks.length+S.habits.length)>2)?'<button class="lnk" data-act="gobackup">Back up your data</button>':'')+'</div>';
-  qaPreview();
 }
 /* Days */
 function renderDays(keepScroll){
@@ -712,7 +701,7 @@ function spaceChips(d){
   return '<div class="spc" id="spc"><div class="lab">Space'+(d.space?'':' <b>&middot; choose one</b>')+'</div>'+S.spaces.map(function(x){return '<button class="sc'+(d.space===x.id?' on':'')+'" data-act="pickq" data-id="'+x.id+'" aria-pressed="'+(d.space===x.id)+'"><span class="orb"></span>'+esc(x.name)+'</button>'}).join('')+'</div>';
 }
 function drawSheet(first){
-  clearTimeout(closeT);var L=$('#layer'),d=SH.d,h='';if(SH.kind==='habit'){drawHabitSheet(first);return}if(SH.kind==='review'){drawReview(first);return}if(SH.kind==='search'){drawSearch(first);return}
+  clearTimeout(closeT);var L=$('#layer'),d=SH.d,h='';if(SH.kind==='habit'){drawHabitSheet(first);return}if(SH.kind==='review'){drawReview(first);return}if(SH.kind==='search'){drawSearch(first);return}if(SH.kind==='quick'){drawQuick(first);return}
   if(SH.panel==='main'){
     h='<div class="scrim" data-act="close"></div><div class="sheet" id="sheet"><div class="sm'+(SH.edit?' top':'')+'">'+
       '<input class="stitle" id="ttl" type="text" placeholder="'+(SH.edit?'Task':'New Task')+'" value="'+esc(d.title)+'" autocomplete="off" enterkeyhint="done">'+
@@ -902,6 +891,49 @@ function drawSearch(first){
   setLayer(L,h,first);fitSheet();
   if(first)setTimeout(function(){var q=$('#sq');if(q&&SH&&SH.kind==='search')q.focus({preventScroll:true})},340);
 }
+function quickResolve(){
+  var r=SH.q.trim()?parseQuick(SH.q):null,c=SH.ctx||{},td=ymd(new Date());
+  if(!r)return null;
+  var sd=r.und?null:(r.sd||(c.und?null:(c.ds||td)));
+  return {title:r.title,sd:sd,st:r.st,allDay:!r.st,repeat:r.repeat||'none'};
+}
+function quickDraft(){
+  var r=quickResolve(),c=SH.ctx||{},d=newDraft(c.ds||undefined,SH.space||null);
+  d.space=SH.space||null;
+  if(c.und){d.sd=null}
+  if(r){d.title=r.title;d.sd=r.sd;d.st=r.st||nextHour();d.allDay=r.allDay;d.repeat=r.sd?r.repeat:'none';if(!r.sd){d.ed=null}}
+  return d;
+}
+function quickPrev(){
+  var r=quickResolve();
+  if(!r)return '<div class="qh">Try: call mom tomorrow 6pm, or gym every mon 7am</div>';
+  var t=r.sd?whenLabel({sd:r.sd,st:r.st||'00:00',allDay:r.allDay}):'No date, goes to Someday';
+  if(r.repeat!=='none'&&r.sd)t+=' &middot; '+r.repeat;
+  return '<button class="qpv" data-act="qdate">'+I.clock+'<span>'+t+'</span></button>';
+}
+function quickSpaces(){
+  return '<div class="spc" id="qspc"><div class="lab">Space'+(SH.space?'':' <b>&middot; choose one</b>')+'</div>'+S.spaces.map(function(x){return '<button class="sc'+(SH.space===x.id?' on':'')+'" data-act="qpick" data-id="'+x.id+'" aria-pressed="'+(SH.space===x.id)+'"><span class="orb"></span>'+esc(x.name)+'</button>'}).join('')+'</div>';
+}
+function drawQuick(first){
+  var L=$('#layer'),ok=!!quickResolve();
+  var h='<div class="scrim" data-act="close"></div><div class="sheet" id="sheet"><div class="sm">'+
+    '<input class="stitle" id="qin" type="text" placeholder="Quick add" value="'+esc(SH.q)+'" autocomplete="off" enterkeyhint="done">'+
+    '<div id="qpvw">'+quickPrev()+'</div>'+quickSpaces()+
+    '</div><div class="sfoot"><button class="del" data-act="qdetails" style="color:var(--accent);font-weight:500">Details</button><button data-act="close" aria-label="Close">'+I.x+'</button><button class="ok" id="qok" data-act="qsave" aria-label="Add"'+(ok?'':' disabled')+'>'+I.ck+'</button></div></div>';
+  setLayer(L,h,first);fitSheet();
+  if(first)setTimeout(function(){var q=$('#qin');if(q&&SH&&SH.kind==='quick'&&document.activeElement!==q)q.focus({preventScroll:true})},340);
+}
+function quickSubmit(){
+  var d=quickDraft();if(!d.title.trim())return;
+  if(!SH.space||!S.spaces.some(function(x){return x.id===SH.space})){var sc=$('#qspc');if(sc){sc.classList.remove('need');void sc.offsetWidth;sc.classList.add('need')}toast('Choose a space first');return}
+  var snap=JSON.stringify(S);
+  d.id=uid();d.title=d.title.trim();S.tasks.push(d);save();
+  var nm=spaceOf(d.space).name;closeSheet();setTimeout(function(){showUndo('Added to '+nm,snap)},30);
+}
+function quickDetails(toDate){
+  var d=quickDraft();SH=null;openSheet(d,false);
+  if(toDate){SH.swap=true;SH.panel='date';SH.dt='start';drawSheet()}
+}
 function openReview(){SH={kind:'review',panel:'main',wk:0};drawSheet(true)}
 function reviewData(off){
   var now=new Date(),mon=addDays(now,-((now.getDay()+6)%7)+7*off),days=[],i;
@@ -1000,7 +1032,8 @@ document.addEventListener('click',function(e){
   switch(a){
     case 'toggle':{var t=S.tasks.find(function(x){return x.id===id});if(t){t.doneOn=t.doneOn||{};if(t.doneOn[b.dataset.ds])delete t.doneOn[b.dataset.ds];else t.doneOn[b.dataset.ds]=true;save();renderAll()}break}
     case 'edit':{var t2=S.tasks.find(function(x){return x.id===id});if(t2)openSheet(JSON.parse(JSON.stringify(t2)),true,(t2.repeat&&t2.repeat!=='none'&&b.dataset.ds)?b.dataset.ds:null);break}
-    case 'new':{if(UI.tab==='habits'){openHabit(null);break}var ds=UI.tab==='time'&&UI.page===1?UI.anchor:undefined;var nd=newDraft(ds,UI.tab==='space'?UI.spaceId:null);if(UI.tab==='space'&&UI.spaceId==='__someday'){nd.space=null;nd.sd=null}openSheet(nd,false);break}
+    case 'new':{if(UI.tab==='habits'){openHabit(null);break}SH={kind:'quick',panel:'main',q:'',space:null,ctx:{ds:(UI.tab==='time'&&UI.page===1)?UI.anchor:null,und:(UI.tab==='space'&&UI.spaceId==='__someday')}};drawSheet(true);break}
+    case 'newfull':{var ds=UI.tab==='time'&&UI.page===1?UI.anchor:undefined;var nd=newDraft(ds,UI.tab==='space'?UI.spaceId:null);if(UI.tab==='space'&&UI.spaceId==='__someday'){nd.space=null;nd.sd=null}openSheet(nd,false);break}
     case 'tray':S.set.tray=(S.set.tray===false);save();applyTray();break;
         case 'gotoday':{UI.anchor=b.dataset.ds;renderDays();pageTo(1,true);setTimeout(scrollDays,40);break}
     case 'year':{UI.year=+b.dataset.y;renderMonth();$('#p-month').scrollTop=0;break}
@@ -1056,9 +1089,12 @@ document.addEventListener('click',function(e){
     case 'review':openReview();break;
     case 'hpause':{var hp=S.habits.filter(function(x){return x.id===UI.habitId})[0];if(hp){hp.pauses=hp.pauses||[];var tdp=ymd(new Date()),op=hp.pauses.filter(function(r){return !r.b})[0];if(op){op.b=ymd(addDays(pd(tdp),-1));if(op.b<op.a)hp.pauses.splice(hp.pauses.indexOf(op),1)}else hp.pauses.push({a:tdp,b:null});save();renderAll()}break}
     case 'gobackup':UI.tab='settings';UI.setPage='backup';renderAll();break;
+    case 'qpick':{SH.space=id;var qs=$('#qspc');if(qs)qs.outerHTML=quickSpaces();break}
+    case 'qsave':quickSubmit();break;
+    case 'qdetails':quickDetails(false);break;
+    case 'qdate':quickDetails(true);break;
     case 'search':SH={kind:'search',panel:'main',q:''};drawSheet(true);break;
     case 'sres':{var kind=b.dataset.kind;SH=null;closeSheet();if(kind==='t'){var tt=S.tasks.filter(function(x){return x.id===id})[0];if(tt)setTimeout(function(){openSheet(JSON.parse(JSON.stringify(tt)),true,null)},60)}else{UI.tab='habits';UI.habitId=id;UI.hday=ymd(new Date());UI.hscroll=null;renderAll()}break}
-    case 'qaspace':{UI.qaSpace=id;document.querySelectorAll('#qa .sc').forEach(function(x){var on=x.dataset.id===id;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});break}
     case 'occ':{if(SH.occPrompt==='del')delOcc(b.dataset.v);else saveTask(b.dataset.v);break}
     case 'occx':SH.occPrompt=null;drawSheet();break;
     case 'rwk':SH.wk=Math.min(0,SH.wk+(+b.dataset.v));drawSheet();break;
@@ -1071,13 +1107,14 @@ document.addEventListener('input',function(e){
   else if(t.id==='tin'){var d=SH.d;if(SH.dt==='end')d.et=t.value;else d.st=t.value}
   else if(t.id==='fname'){S.set.name=t.value;save();renderToday()}
   else if(t.id==='hnote'){var hh=S.habits.filter(function(x){return x.id===UI.habitId})[0];if(hh){var td0=ymd(new Date()),k0=UI.hday>td0?td0:UI.hday,v0=t.value.trim();hh.notes=hh.notes||{};if(v0)hh.notes[k0]=v0;else delete hh.notes[k0];save()}}
+  else if(t.id==='qin'){SH.q=t.value;var pv=$('#qpvw');if(pv)pv.innerHTML=quickPrev();var qk=$('#qok');if(qk)qk.disabled=!quickResolve()}
   else if(t.id==='sq'){SH.q=t.value;var rs=$('#sres');if(rs)rs.innerHTML=searchHTML(t.value)}
-  else if(t.id==='qai'){UI.qa=t.value;qaPreview()}
 });
 document.addEventListener('keydown',function(e){
   if(e.key==='Enter'&&e.target.id==='subin'){e.preventDefault();commitInputs();drawSheet();setTimeout(function(){var s=$('#subin');if(s)s.focus()},20)}
   if(e.key==='Enter'&&e.target.id==='ttl'){e.target.blur()}
   if(e.key==='Enter'&&(e.target.id==='hnote'||e.target.id==='sq')){e.target.blur()}
+  if(e.key==='Enter'&&e.target.id==='qin'){e.preventDefault();quickSubmit()}
   if(e.key==='Escape'&&SH)closeSheet();
 });
 $('#pager').addEventListener('scroll',function(){
