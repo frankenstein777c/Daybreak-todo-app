@@ -195,6 +195,7 @@ textarea.box{height:110px;resize:none;font-size:16px;line-height:1.4;padding:12p
 .sm::-webkit-scrollbar{display:none}
 .sm.top{justify-content:flex-start;padding-top:64px}
 .stitle{font-size:28px;font-weight:500;letter-spacing:-.3px;padding:6px 0 12px}
+textarea.stitle{display:block;flex:none;resize:none;overflow:hidden;line-height:1.2;overflow-wrap:anywhere}
 .stitle::placeholder{color:var(--mut);opacity:.7}
 .meta{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:12px;color:var(--fg);text-align:left;width:100%}
 .meta svg{color:var(--fg)}
@@ -261,9 +262,9 @@ textarea.box{height:110px;resize:none;font-size:16px;line-height:1.4;padding:12p
 .spc{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 10px}
 .spc .lab{width:100%;font-size:11px;font-weight:600;color:var(--mut);letter-spacing:.5px;text-transform:uppercase}
 .spc .lab b{color:var(--accent);font-weight:600}
-.spc .sc{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:99px;background:var(--card);font-size:14px;font-weight:500;transition:background .18s,color .18s,transform .18s}
+.spc .sc{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:99px;box-shadow:inset 0 0 0 1.5px var(--faint);font-size:14px;font-weight:500;transition:background .18s,color .18s,transform .18s}
 .spc .sc .orb{width:14px;height:14px;flex:none}
-.spc .sc.on{background:var(--accent);color:var(--bg)}
+.spc .sc.on{background:var(--accent);color:var(--bg);box-shadow:none}
 .spc .sc.on .orb{background:var(--bg);opacity:.4}
 .spc.need{animation:shake .4s ease}
 .spc.need .sc:not(.on){outline:1.5px solid var(--accent)}
@@ -670,8 +671,10 @@ function renderSettings(){
 
 /* sheet */
 var SH=null,closeT;
+/* with a single space there is nothing to choose, so it starts selected; with several the user picks */
+function onlySpace(){return S.spaces.length===1?S.spaces[0].id:null}
 function newDraft(ds,spaceId){
-  return {id:null,title:'',space:spaceId||null,sd:ds||ymd(new Date()),st:nextHour(),ed:null,et:null,allDay:false,repeat:'none',notes:'',loc:'',subs:[],doneOn:{}};
+  return {id:null,title:'',space:spaceId||onlySpace(),sd:ds||ymd(new Date()),st:nextHour(),ed:null,et:null,allDay:false,repeat:'none',notes:'',loc:'',subs:[],doneOn:{}};
 }
 function openSheet(d,edit,occ){SH={d:d,edit:edit,panel:'main',dt:'start',tab:null,sp:null,occ:occ||null,orig:edit?JSON.parse(JSON.stringify(d)):null,occPrompt:null};drawSheet(true)}
 function closeSheet(){var L=$('#layer'),ae=document.activeElement,sh=document.getElementById('sheet');if(ae&&ae.blur&&ae!==document.body)ae.blur();if(sh){sh.style.height=sh.offsetHeight+'px';sh.style.bottom='auto'}SH=null;L.className='on out';clearTimeout(closeT);closeT=setTimeout(function(){L.className='';L.innerHTML=''},380);renderAll()}
@@ -700,11 +703,14 @@ function pickerHTML(d){
 function spaceChips(d){
   return '<div class="spc" id="spc"><div class="lab">Space'+(d.space?'':' <b>&middot; choose one</b>')+'</div>'+S.spaces.map(function(x){return '<button class="sc'+(d.space===x.id?' on':'')+'" data-act="pickq" data-id="'+x.id+'" aria-pressed="'+(d.space===x.id)+'"><span class="orb"></span>'+esc(x.name)+'</button>'}).join('')+'</div>';
 }
+/* titles wrap: a textarea that grows with its text but never holds a line break */
+function titleBox(id,ph,v){return '<textarea class="stitle" id="'+id+'" rows="1" placeholder="'+ph+'" autocomplete="off" enterkeyhint="done">'+esc(v)+'</textarea>'}
+function growTitle(){var t=document.querySelector('textarea.stitle');if(t){t.style.height='auto';t.style.height=t.scrollHeight+'px'}}
 function drawSheet(first){
   clearTimeout(closeT);var L=$('#layer'),d=SH.d,h='';if(SH.kind==='habit'){drawHabitSheet(first);return}if(SH.kind==='review'){drawReview(first);return}if(SH.kind==='search'){drawSearch(first);return}if(SH.kind==='quick'){drawQuick(first);return}
   if(SH.panel==='main'){
-    h='<div class="scrim" data-act="close"></div><div class="sheet" id="sheet"><div class="sm'+(SH.edit?' top':'')+'">'+
-      '<input class="stitle" id="ttl" type="text" placeholder="'+(SH.edit?'Task':'New Task')+'" value="'+esc(d.title)+'" autocomplete="off" enterkeyhint="done">'+
+    h='<div class="scrim" data-act="close"></div><div class="sheet" id="sheet"><div class="sm top">'+
+      titleBox('ttl',SH.edit?'Task':'New Task',d.title)+
       spaceChips(d)+
       '<button class="meta" data-act="pdate">'+I.clock+'<span>'+esc(whenLabel(d))+(d.repeat&&d.repeat!=='none'?' &middot; '+d.repeat:'')+'</span></button>'+
       (SH.tab?detailHTML(d):'<button class="plus" data-act="detail">'+I.plus2+'<span>Detail</span></button>')+
@@ -716,7 +722,7 @@ function drawSheet(first){
     h='<div class="scrim" data-act="close"></div><div class="sheet" id="sheet"><button class="topbtn" data-act="back" aria-label="Done">'+I.ck+'</button><div class="sm"><div class="bigdate">'+whenHead(d)+'</div></div>'+
       '<div class="dtabs">'+[['start','Start'],['end','End'],['repeat','Repeat']].map(function(x){return '<button data-act="dtab" data-v="'+x[0]+'" class="'+(SH.dt===x[0]?'on':'')+'">'+x[1]+'</button>'}).join('')+'<button data-act="allday" class="'+(d.allDay?'on':'')+'">All Day</button><button data-act="nodate" class="'+(!d.sd?'on':'')+'">No date</button></div>'+pickerHTML(d)+'</div>';
   }else if(SH.panel==='newspace'){
-    h='<div class="scrim" data-act="close"></div><div class="sheet" id="sheet"><div class="sm"><input class="stitle" id="spn" type="text" placeholder="New Space" value="'+esc(SH.sp.name)+'" autocomplete="off"></div>'+
+    h='<div class="scrim" data-act="close"></div><div class="sheet" id="sheet"><div class="sm top"><input class="stitle" id="spn" type="text" placeholder="New Space" value="'+esc(SH.sp.name)+'" autocomplete="off"></div>'+
       '<div class="sfoot"><button data-act="close" aria-label="Close">'+I.x+'</button><button class="ok" data-act="savespace" aria-label="Save">'+I.ck+'</button></div></div>';
   }
   var re=setLayer(L,h,first);
@@ -736,15 +742,20 @@ function setLayer(L,h,first){
   if(SH)SH.swap=false;
   var re=!first&&!swap&&L.classList.contains('on')&&!L.classList.contains('out');
   L.className='on'+(re?' still':(swap?' swap':''));
-  L.innerHTML=h;
+  L.innerHTML=h;growTitle();
   if(re)[].forEach.call(L.querySelectorAll('.chips'),function(e,i){if(sl[i]!=null)e.scrollLeft=sl[i]});
   return re;
 }
 function fitSheet(){
   var s=document.getElementById('sheet');if(!s||!SH||$('#layer').classList.contains('out'))return;
-  var vv=window.visualViewport;if(!vv)return;if(window.innerHeight-vv.height>120){s.style.height=Math.max(300,vv.height-12)+'px';s.style.bottom='auto'}else{s.style.height='';s.style.bottom=''}
+  /* measure the layer against the visible area: iOS may shrink innerHeight along with the keyboard, so it can't be used to detect one */
+  var vv=window.visualViewport;if(!vv)return;
+  var r=$('#layer').getBoundingClientRect(),hid=vv.scale>1.01?0:r.bottom-(vv.offsetTop+vv.height);
+  if(hid>80){s.style.top=Math.max(12,vv.offsetTop-r.top+12)+'px';s.style.bottom=hid+'px'}else{s.style.top='';s.style.bottom=''}
 }
-if(window.visualViewport){window.visualViewport.addEventListener('resize',fitSheet);window.visualViewport.addEventListener('scroll',function(){window.scrollTo(0,0)})}
+if(window.visualViewport){window.visualViewport.addEventListener('resize',fitSheet);window.visualViewport.addEventListener('scroll',function(){window.scrollTo(0,0);fitSheet()})}
+window.addEventListener('resize',function(){growTitle();fitSheet()});
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(growTitle);
 
 function setDatePart(part,val){
   var d=SH.d,isEnd=SH.dt==='end',cur=pd(isEnd?(d.ed||d.sd):d.sd),y=cur.getFullYear(),m=cur.getMonth(),k=cur.getDate();
@@ -916,8 +927,8 @@ function quickSpaces(){
 }
 function drawQuick(first){
   var L=$('#layer'),ok=!!quickResolve();
-  var h='<div class="scrim" data-act="close"></div><div class="sheet" id="sheet"><div class="sm">'+
-    '<input class="stitle" id="qin" type="text" placeholder="Quick add" value="'+esc(SH.q)+'" autocomplete="off" enterkeyhint="done">'+
+  var h='<div class="scrim" data-act="close"></div><div class="sheet" id="sheet"><div class="sm top">'+
+    titleBox('qin','Quick add',SH.q)+
     '<div id="qpvw">'+quickPrev()+'</div>'+quickSpaces()+
     '</div><div class="sfoot"><button class="del" data-act="qdetails" style="color:var(--accent);font-weight:500">Details</button><button data-act="close" aria-label="Close">'+I.x+'</button><button class="ok" id="qok" data-act="qsave" aria-label="Add"'+(ok?'':' disabled')+'>'+I.ck+'</button></div></div>';
   setLayer(L,h,first);fitSheet();
@@ -975,8 +986,8 @@ function freqPicker(d){
 function drawHabitSheet(first){
   var L=$('#layer'),d=SH.d,h='';
   if(SH.panel==='main'){
-    h='<div class="scrim" data-act="close"></div><div class="sheet" id="sheet"><div class="sm'+(SH.edit?' top':'')+'">'+
-      '<input class="stitle" id="ttl" type="text" placeholder="'+(SH.edit?'Habit':'New Habit')+'" value="'+esc(d.title)+'" autocomplete="off" enterkeyhint="done">'+
+    h='<div class="scrim" data-act="close"></div><div class="sheet" id="sheet"><div class="sm top">'+
+      titleBox('ttl',SH.edit?'Habit':'New Habit',d.title)+
       '<button class="meta" data-act="pdate">'+I.repeat+'<span>'+esc(freqLabel(d))+'</span></button>'+
       '<button class="meta" data-act="pdate">'+I.clock+'<span>Starts '+esc(startLabel(d.sd))+'</span></button></div>'+
       '<div class="sfoot">'+(SH.edit?'<button class="del" data-act="del">'+(SH.delArm?'Tap again to delete':'Delete')+'</button>':'')+'<button data-act="close" aria-label="Close">'+I.x+'</button><button class="ok" data-act="save" aria-label="Save"'+(d.title.trim()?'':' disabled')+'>'+I.ck+'</button></div></div>';
@@ -1032,7 +1043,7 @@ document.addEventListener('click',function(e){
   switch(a){
     case 'toggle':{var t=S.tasks.find(function(x){return x.id===id});if(t){t.doneOn=t.doneOn||{};if(t.doneOn[b.dataset.ds])delete t.doneOn[b.dataset.ds];else t.doneOn[b.dataset.ds]=true;save();renderAll()}break}
     case 'edit':{var t2=S.tasks.find(function(x){return x.id===id});if(t2)openSheet(JSON.parse(JSON.stringify(t2)),true,(t2.repeat&&t2.repeat!=='none'&&b.dataset.ds)?b.dataset.ds:null);break}
-    case 'new':{if(UI.tab==='habits'){openHabit(null);break}SH={kind:'quick',panel:'main',q:'',space:null,ctx:{ds:(UI.tab==='time'&&UI.page===1)?UI.anchor:null,und:(UI.tab==='space'&&UI.spaceId==='__someday')}};drawSheet(true);break}
+    case 'new':{if(UI.tab==='habits'){openHabit(null);break}SH={kind:'quick',panel:'main',q:'',space:onlySpace(),ctx:{ds:(UI.tab==='time'&&UI.page===1)?UI.anchor:null,und:(UI.tab==='space'&&UI.spaceId==='__someday')}};drawSheet(true);break}
     case 'newfull':{var ds=UI.tab==='time'&&UI.page===1?UI.anchor:undefined;var nd=newDraft(ds,UI.tab==='space'?UI.spaceId:null);if(UI.tab==='space'&&UI.spaceId==='__someday'){nd.space=null;nd.sd=null}openSheet(nd,false);break}
     case 'tray':S.set.tray=(S.set.tray===false);save();applyTray();break;
         case 'gotoday':{UI.anchor=b.dataset.ds;renderDays();pageTo(1,true);setTimeout(scrollDays,40);break}
@@ -1103,6 +1114,7 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('input',function(e){
   var t=e.target;
+  if(t.matches('textarea.stitle')){if(/[\r\n]/.test(t.value)){var c=t.selectionStart;t.value=t.value.replace(/[\r\n]/g,' ');t.setSelectionRange(c,c)}growTitle()}
   if(t.id==='ttl'){SH.d.title=t.value;var ok=document.querySelector('.sfoot .ok');if(ok)ok.disabled=!t.value.trim()}
   else if(t.id==='tin'){var d=SH.d;if(SH.dt==='end')d.et=t.value;else d.st=t.value}
   else if(t.id==='fname'){S.set.name=t.value;save();renderToday()}
@@ -1112,7 +1124,7 @@ document.addEventListener('input',function(e){
 });
 document.addEventListener('keydown',function(e){
   if(e.key==='Enter'&&e.target.id==='subin'){e.preventDefault();commitInputs();drawSheet();setTimeout(function(){var s=$('#subin');if(s)s.focus()},20)}
-  if(e.key==='Enter'&&e.target.id==='ttl'){e.target.blur()}
+  if(e.key==='Enter'&&e.target.id==='ttl'){e.preventDefault();e.target.blur()}
   if(e.key==='Enter'&&(e.target.id==='hnote'||e.target.id==='sq')){e.target.blur()}
   if(e.key==='Enter'&&e.target.id==='qin'){e.preventDefault();quickSubmit()}
   if(e.key==='Escape'&&SH)closeSheet();
